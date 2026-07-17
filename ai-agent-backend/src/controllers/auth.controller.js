@@ -27,9 +27,18 @@ export const signup = async (req, res) => {
     );
     const user = result.rows[0];
 
+    // default connector rows: web_search & set_alarm auto-connected, gmail requires OAuth later
+    await pool.query(
+      `INSERT INTO user_connectors (user_id, tool_name, connected, connected_at) VALUES
+       ($1, 'web_search', TRUE, NOW()),
+       ($1, 'set_alarm', TRUE, NOW()),
+       ($1, 'gmail', FALSE, NULL)`,
+      [user.id]
+    );
+
     const accessToken = generateAccessToken(user.id);
     const refreshToken = generateRefreshToken(user.id);
-    console.log("Signup successful");
+
     res.status(201).json({ user, accessToken, refreshToken });
   } catch (err) {
     console.error('Signup error:', err.message);

@@ -3,16 +3,17 @@ import pool from './src/config/db.js';
 const createTables = async () => {
   try {
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS users (
+      CREATE TABLE users (
         id SERIAL PRIMARY KEY,
         email VARCHAR(255) UNIQUE NOT NULL,
         password_hash TEXT NOT NULL,
+        context TEXT DEFAULT '',
         created_at TIMESTAMP DEFAULT NOW()
       );
     `);
 
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS google_tokens (
+      CREATE TABLE google_tokens (
         user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
         refresh_token_encrypted TEXT NOT NULL,
         access_token_encrypted TEXT,
@@ -22,11 +23,10 @@ const createTables = async () => {
     `);
 
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS chats (
+      CREATE TABLE chats (
         id SERIAL PRIMARY KEY,
         user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
         title VARCHAR(255) DEFAULT 'New chat',
-        context TEXT DEFAULT '',
         messages JSONB DEFAULT '[]'::jsonb,
         created_at TIMESTAMP DEFAULT NOW(),
         updated_at TIMESTAMP DEFAULT NOW()
@@ -34,7 +34,7 @@ const createTables = async () => {
     `);
 
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS alarms (
+      CREATE TABLE alarms (
         id SERIAL PRIMARY KEY,
         user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
         chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL,
@@ -46,7 +46,7 @@ const createTables = async () => {
     `);
 
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS monitors (
+      CREATE TABLE monitors (
         id SERIAL PRIMARY KEY,
         user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
         chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL,
@@ -58,9 +58,17 @@ const createTables = async () => {
       );
     `);
 
-    await pool.query(`CREATE INDEX IF NOT EXISTS idx_alarms_pending ON alarms(trigger_at) WHERE status = 'pending';`);
-    await pool.query(`CREATE INDEX IF NOT EXISTS idx_monitors_active ON monitors(status) WHERE status = 'active';`);
-    await pool.query(`CREATE INDEX IF NOT EXISTS idx_chats_user ON chats(user_id, updated_at DESC);`);
+    await pool.query(`
+      CREATE TABLE user_connectors (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        tool_name VARCHAR(50) NOT NULL,
+        connected BOOLEAN DEFAULT FALSE,
+        connected_at TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE (user_id, tool_name)
+      );
+    `);
 
     console.log('All tables created successfully.');
   } catch (err) {
